@@ -1,11 +1,12 @@
 # gui_client.py
 
-import tkinter as tk
-from tkinter import scrolledtext, simpledialog
 import asyncio
-import threading
 import json
 import queue
+import threading
+import tkinter as tk
+from tkinter import scrolledtext, simpledialog
+
 
 class ChatGUI:
     def __init__(self, host='127.0.0.1', port=8888):
@@ -78,7 +79,7 @@ class ChatGUI:
 
         except ConnectionRefusedError:
             self.display_message("--- Connection failed. Is the server running? ---")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - Tkinter/reader loops must survive and report locally
             self.display_message(f"--- An error occurred: {e} ---")
         finally:
             print("Network client loop finished.")
@@ -93,7 +94,7 @@ class ChatGUI:
                 self.incoming_queue.put(data.decode())
             except asyncio.CancelledError:
                 break
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - Tkinter/reader loops must survive and report locally
                 print(f"Reader error: {e}")
                 break
         self.incoming_queue.put('{"type": "server_notification", "message": "--- Disconnected from server ---"}')
@@ -108,7 +109,7 @@ class ChatGUI:
                 self.outgoing_queue.task_done()
             except asyncio.CancelledError:
                 break
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - Tkinter/reader loops must survive and report locally
                 print(f"Writer error: {e}")
                 break
         writer.close()

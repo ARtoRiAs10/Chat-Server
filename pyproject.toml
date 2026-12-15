@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sentiment-chat-server"
+version = "1.0.0"
+description = "Asyncio multi-client chat server with sentiment analysis (lexicon default, Hugging Face optional)"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+ml = ["transformers>=4.40", "torch>=2.2"]
+gui = []
+
+[project.scripts]
+sentiment-chat-server = "chat_server.server:main"
+sentiment-chat-client = "chat_server.client:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 120
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

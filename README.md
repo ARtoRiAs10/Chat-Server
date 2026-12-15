@@ -1,34 +1,49 @@
-# Sentiment-Aware Chat Room
+# Chat-Server — sentiment-aware asyncio chat room
 
-[![Python Version](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+A multi-client TCP chat server (JSON-lines protocol) where every message is sentiment-tagged in real time and broadcast to the room — plus `!translate`, `!generate`, and `!ner` ML commands. Offline by default (lexicon sentiment); Hugging Face transformers models are optional/lazy.
 
-A Python multi-client chat server where every message is analyzed for its sentiment in real-time using a free, open-source Machine Learning model from Hugging Face.
+## Quick start
+```bash
+pip install -e .
+PYTHONPATH=src python -m chat_server.server &            # :8888
+PYTHONPATH=src python -m chat_server.client --username ada
+# GUI client (tkinter): PYTHONPATH=src python -m chat_server.gui_client
+```
 
-This project serves as a practical demonstration of integrating modern networking (`asyncio`) with powerful ML libraries (`transformers`) to create an intelligent application.
+Protocol: first line must be `{"type":"login","username":"ada"}`; then `{"message":"..."}` lines. Server replies are JSON with `type` in {chat_message, server_notification, server_response, error}.
 
-## Core Features
+## Tests & benchmarks
+```bash
+ruff check . && PYTHONPATH=src python -m pytest tests -q    # 8 tests (real TCP)
+PYTHONPATH=src python benchmarks/bench.py
+```
 
-*   **Multi-Client Architecture:** A central server can handle numerous simultaneous client connections.
-*   **Asynchronous Networking:** Built with Python's `asyncio` library for high-performance, non-blocking I/O.
-*   **Real-time Machine Learning:** The server uses a pre-trained sentiment analysis model to instantly classify messages as POSITIVE or NEGATIVE.
-*   **Message Broadcasting:** The server broadcasts messages, along with their sentiment analysis, to all connected clients.
-*   **Open-Source & Free:** Uses only free, open-source libraries and models, with no API keys required.
+## Benchmark results (measured — [BENCHMARKS.md](BENCHMARKS.md))
+| Metric | Before | After |
+|---|---|---|
+| Lexicon sentiment | — (transformers-only, blocking) | **5.3 µs/msg** |
+| Broadcast round-trip (loopback) | unmeasured; loop-blocking inference | **0.52 ms/msg** |
+| Join/leave notifications | **silently dropped** | delivered + tested |
 
-## Technology Stack
+## What improved — X improved Y by doing Z
+| X (before) | Improved Y (after) | By doing Z |
+|---|---|---|
+| Broadcast filtered out notifications | Join/leave actually arrive | Removed the type filter; captured username before removal for the leave notice |
+| Sync ML calls blocked the event loop for all clients | Responsive room during inference | `asyncio.to_thread` + injectable analyzers (lexicon default, HF lazy) |
+| Unbounded lines/usernames; exception text leaked to clients | Bounded, generic errors | 16KB line limit, message cap, username validation/uniqueness, generic error JSON |
+| `aioconsole` needed for the CLI | Stdlib-only client | Executor-based input in `chat_server.client` |
 
-*   **Language:** Python 3.8+
-*   **Networking:** `asyncio` (built-in Python library)
-*   **Machine Learning:** `transformers` by Hugging Face
-*   **ML Framework:** `PyTorch`
-*   **ML Model:** `distilbert-base-uncased-finetuned-sst-2-english` (a small, fast, and effective model for sentiment analysis)
+## Architecture
+```mermaid
+flowchart LR
+  C1["client A"] -->|"JSON lines TCP :8888"| S["ChatServer (asyncio)<br/>login · dispatch · broadcast"]
+  C2["client B"] --> S
+  S -->|"to_thread"| AZ["analyzer<br/>Lexicon (default) / HF pipeline"]
+```
 
-## Setup and Installation
+## Deployment
+Local/LAN demo by default (binds 127.0.0.1). For deployment: put it behind a TLS-terminating proxy with token auth (see SECURITY.md — usernames are display identities, not auth), or run the ML commands on a GPU host and plain chat anywhere. Containerising an asyncio TCP server is trivial (`python -m chat_server.server`) once your proxy is in front.
 
-Follow these steps to get the project running on your local machine.
-
-**1. Clone the Repository (or create the files)**
-   ```bash
-   git clone https://github.com/your-username/sentiment-chat.git
-   cd sentiment-chat
-   ```
+## Docs & license
+[AUDIT.md](AUDIT.md) (bug post-mortems) · [BENCHMARKS.md](BENCHMARKS.md) · [SECURITY.md](SECURITY.md) (OWASP) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md)
+License: **GPL-3.0-or-later** (see [LICENSE](LICENSE)).
